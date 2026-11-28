@@ -9,7 +9,11 @@
 
 " The version of this Vim script that the binary goes with (ScriptVersion of
 " its Go side): goda.vim refuses a binary of another one, and says to build
-" it again. Bumped with it when they no longer work together.
+" it again. An update builds the binary again anyway (its sources are newer:
+" goda#outdated()), so it is bumped with ScriptVersion only when an older
+" binary would go wrong without saying so: a request or a function of this
+" script whose arguments or results changed, or a function removed. A new
+" method needs no bump: an older binary says "unknown method".
 let s:version = #{version: 2, module: 'github.com/Shougo/goda-pm.vim'}
 
 " The calls that are waited for (goda_pm#_done()), by id.
@@ -67,8 +71,12 @@ function! s:register() abort
   endif
 endfunction
 
-" Is the configuration newer than the binary (or is there no binary)? Not
-" with g:goda_pm#binary: that one is built by the user.
+" Is there no binary, or are its sources newer (goda#outdated() of goda.vim:
+" the configuration and the plugins it was built with), or is the
+" configuration newer (a binary built before goda.vim said what it was
+" built from)? Not with g:goda_pm#binary: that one is built by the user.
+" Asked before each action, not only when the binary starts (as goda.vim
+" does): the configuration edited in this Vim is built.
 function! s:needs_build() abort
   if exists('g:goda_pm#binary') || !isdirectory(s:goda().config_dir())
     return v:false
@@ -77,6 +85,13 @@ function! s:needs_build() abort
   if bin_time < 0
     return v:true
   endif
+  try
+    if goda#outdated(s:goda().binary())
+      return v:true
+    endif
+  catch /^Vim\%((\a\+)\)\=:E117:/
+    " (An older goda.vim: the configuration only.)
+  endtry
   for file in globpath(s:goda().config_dir(), '*.go', v:true, v:true)
         \ + globpath(s:goda().config_dir(), 'go.mod', v:true, v:true)
     if getftime(file) > bin_time

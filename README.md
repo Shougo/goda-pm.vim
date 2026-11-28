@@ -19,8 +19,8 @@ instead of TypeScript, and no Deno.
   the lazy loading (dpp-ext-lazy).
 - A Lua entry: `require('goda_pm')`.
 - The binaries of the goda.vim plugins are built with the plugins installed
-  (`g:goda#workspace` of goda.vim): after an update, build them again, with no
-  `go get -u`.
+  (`g:goda#workspace` of goda.vim), with no `go get -u`: after an update, they
+  are built again when they start (goda.vim 0.14.2 or later).
 
 Before 1.0.0, a change that breaks extensions or configurations is made only
 in a minor version and said in its release.
