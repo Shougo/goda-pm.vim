@@ -115,6 +115,9 @@ func setup(t *testing.T) *env {
 		"GIT_CONFIG_GLOBAL="+gitconfig,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
+		// The default binary of goda-pm (no g:goda_pm#binary): not in the
+		// cache of the user.
+		"XDG_CACHE_HOME="+filepath.Join(dir, "cache"),
 	)
 
 	e.repo(t, "foo.vim", map[string]string{

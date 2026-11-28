@@ -184,6 +184,54 @@ function! s:updated() abort
   call s:check('load_state', s:load_state, 0)
   call s:check('updated plugin', get(g:, 'foo_version'), 2)
   call s:check('new help', s:help('foo-new'), 'foo.txt')
+  call s:needs_build()
+endfunction
+
+" s:needs_build() of goda-pm.vim, asked before each action: with no
+" g:goda_pm#binary, the binary is built when there is none, when the
+" configuration is newer, or when goda.vim says it is outdated (here a stub
+" of goda#outdated(), which says what it was asked). Last: the stub stays.
+function! s:needs_build() abort
+  runtime autoload/goda.vim
+  let g:test_outdated = 0
+  let g:test_outdated_asked = []
+  " (An autoload function is defined only in a file of its name.)
+  let stub = tempname() . '/autoload/goda.vim'
+  call mkdir(fnamemodify(stub, ':h'), 'p')
+  call writefile(['function! goda#outdated(bin) abort',
+        \ '  call add(g:test_outdated_asked, a:bin)',
+        \ '  return g:test_outdated',
+        \ 'endfunction'], stub)
+  execute 'source' fnameescape(stub)
+  if empty(getscriptinfo(#{name: 'autoload[/\\]goda_pm\.vim$'}))
+    runtime autoload/goda_pm.vim
+  endif
+  let sid = getscriptinfo(#{name: 'autoload[/\\]goda_pm\.vim$'})[0].sid
+  let Needs = function('<SNR>' . sid . '_needs_build')
+  let user_bin = g:goda_pm#binary
+  unlet g:goda_pm#binary
+  try
+    let bin = goda#configured#new('pm').binary()
+    call s:check('needs_build cache', stridx(bin, $XDG_CACHE_HOME), 0)
+    call s:check('needs_build none', Needs(), v:true)
+    " (Newer than the configuration, in seconds.)
+    sleep 1100m
+    call mkdir(fnamemodify(bin, ':h'), 'p')
+    call writefile(['binary'], bin)
+    call s:check('needs_build built', Needs(), v:false)
+    call s:check('needs_build asked', g:test_outdated_asked, [bin])
+    let g:test_outdated = 1
+    call s:check('needs_build outdated', Needs(), v:true)
+    let g:test_outdated = 0
+    sleep 1100m
+    let main = g:goda_pm#config_dir . '/main.go'
+    call writefile(readfile(main), main)
+    call s:check('needs_build config', Needs(), v:true)
+  finally
+    let g:goda_pm#binary = user_bin
+  endtry
+  " Not for the binary of the user.
+  call s:check('needs_build user binary', Needs(), v:false)
 endfunction
 
 function! s:main() abort
