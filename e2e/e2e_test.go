@@ -148,6 +148,12 @@ func setup(t *testing.T) *env {
 		"README.md":              "# lazy-func.vim\n\n## Usage\n",
 	})
 	e.repo(t, "lazy-event.vim", map[string]string{"plugin/lazy_event.vim": "let g:lazy_event = 1\n"})
+	e.repo(t, "lazy-map.vim", map[string]string{"plugin/lazy_map.vim": "let g:lazy_map = 1\n" +
+		"nnoremap <Plug>(lazy-map) <Cmd>let g:lazy_map_called = 1<CR>\n"})
+	e.repo(t, "lazy-path.vim", map[string]string{"plugin/lazy_path.vim": "let g:lazy_path = 1\n"})
+	e.repo(t, "lazy-on-source.vim", map[string]string{"plugin/lazy_on_source.vim": "let g:lazy_on_source = 1\n"})
+	e.repo(t, "lazy-root.vim", map[string]string{"plugin/lazy_root.vim": "let g:lazy_root = 1\n"})
+	e.repo(t, "lazy-if.vim", map[string]string{"plugin/lazy_if.vim": "let g:lazy_if = 1\n"})
 
 	// The plugin of the HTTP server: a zip of GitHub's shape.
 	var zb bytes.Buffer
@@ -174,6 +180,9 @@ func setup(t *testing.T) *env {
 	write(t, filepath.Join(local, "ignored", "plugin", "ignored.vim"), "let g:ignored = 1\n")
 
 	files := filepath.Join(dir, "files")
+	// A directory of a root of on_root, and a file in it.
+	write(t, filepath.Join(files, "root", "lazy-root.marker"), "")
+	write(t, filepath.Join(files, "root", "sub", "file.txt"), "text\n")
 	write(t, filepath.Join(files, "inline.vim"), "\" comment\nlet g:inline_vimrc = 1\n")
 	write(t, filepath.Join(files, "hooks.vim"), "\" mergedft {{{\nlet b:hooks_ftplugin = 1\n\" }}}\n")
 	write(t, filepath.Join(files, "merged_hooks.vim"), "\" hook_add {{{\nlet g:merged_hook_add = 1\n\" }}}\n")
@@ -229,6 +238,26 @@ on_func = 'lazy_func#'
 [[plugins]]
 repo = 'example.com/test/lazy-event.vim'
 on_event = 'LazyEvent'
+
+[[plugins]]
+repo = 'example.com/test/lazy-map.vim'
+on_map = '<Plug>(lazy-map)'
+
+[[plugins]]
+repo = 'example.com/test/lazy-path.vim'
+on_path = '\.lazypath$'
+
+[[plugins]]
+repo = 'example.com/test/lazy-on-source.vim'
+on_source = 'lazy-path.vim'
+
+[[plugins]]
+repo = 'example.com/test/lazy-root.vim'
+on_root = 'lazy-root.marker'
+
+[[plugins]]
+repo = 'example.com/test/lazy-if.vim'
+on_if = "get(g:, 'lazy_if_on')"
 
 [ftplugin]
 mergedft = 'let b:ftplugin_mergedft = 1'

@@ -64,7 +64,8 @@ function! s:install() abort
   call s:check('load_state', s:load_state, 0)
   let not_installed = s:names(goda_pm#sync_ext_action('installer', 'getNotInstalled'))
   call s:check('not installed', not_installed, ['dep.vim', 'foo.vim', 'http-plugin', 'lazy-cmd.vim',
-        \ 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'merged.vim', 'skipped.vim'])
+        \ 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim', 'lazy-map.vim',
+        \ 'lazy-on-source.vim', 'lazy-path.vim', 'lazy-root.vim', 'merged.vim', 'skipped.vim'])
   call goda_pm#sync_ext_action('installer', 'install')
   call s:check('update_done', g:update_done, 1)
   call s:check('installed', goda_pm#sync_ext_action('installer', 'getNotInstalled'), [])
@@ -106,8 +107,9 @@ function! s:update() abort
   close
   call s:check('check_clean', goda_pm#check_clean(), [])
   call s:check('get', sort(keys(goda_pm#get())), ['bar.vim', 'dep.vim', 'foo.vim', 'http-plugin',
-        \ 'lazy-cmd.vim', 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'local.vim', 'merged.vim',
-        \ 'skipped.vim'])
+        \ 'lazy-cmd.vim', 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim',
+        \ 'lazy-map.vim', 'lazy-on-source.vim', 'lazy-path.vim', 'lazy-root.vim', 'local.vim',
+        \ 'merged.vim', 'skipped.vim'])
 
   " Lazy loading.
   call s:check('dummy command', exists(':LazyCmd'), 2)
@@ -138,6 +140,33 @@ function! s:update() abort
   let rtp = &runtimepath
   call s:check('source again', [goda_pm#source(['lazy-ft.vim']), &runtimepath ==# rtp],
         \ [[], 1])
+
+  " on_map: the dummy mappings are defined at the first SafeState (not
+  " before VimEnter, where this runs); the mapping typed is the plugin's.
+  doautocmd goda_pm-ext-lazy SafeState
+  call s:check('on_map before', [exists('g:lazy_map'),
+        \ maparg('<Plug>(lazy-map)', 'n') =~# 'goda_pm#ext#lazy#_on_map'], [0, 1])
+  call feedkeys("\<Plug>(lazy-map)", 'x')
+  call s:check('on_map', [get(g:, 'lazy_map'), get(g:, 'lazy_map_called')], [1, 1])
+
+  " on_path, and on_source of the plugin sourced.
+  call s:check('on_path before', [exists('g:lazy_path'), exists('g:lazy_on_source')], [0, 0])
+  edit test.lazypath
+  call s:check('on_path', get(g:, 'lazy_path'), 1)
+  call s:check('on_source', get(g:, 'lazy_on_source'), 1)
+
+  " on_if: evaluated at the default events.
+  call s:check('on_if false', exists('g:lazy_if'), 0)
+  let g:lazy_if_on = 1
+  edit test2.txt
+  call s:check('on_if', get(g:, 'lazy_if'), 1)
+
+  " on_root: a directory with the marker, or under it.
+  call s:check('on_root before', exists('g:lazy_root'), 0)
+  let cwd = getcwd()
+  execute 'cd' fnameescape($GODA_PM_FILES . '/root/sub')
+  call s:check('on_root', get(g:, 'lazy_root'), 1)
+  execute 'cd' fnameescape(cwd)
 
   if has('nvim')
     call s:check('lua get', luaeval("require('goda_pm').get('foo.vim').name"), 'foo.vim')
