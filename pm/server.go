@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -111,23 +112,9 @@ func (b *Builder) MainPlugin() sdk.Plugin {
 	s, err := b.Server()
 	if err != nil {
 		log.Print(err)
-		return brokenPlugin{err}
+		return sdk.Broken(PluginName, ScriptVersion, err, slices.Collect(maps.Keys((&Server{}).Handlers())))
 	}
 	return s
-}
-
-type brokenPlugin struct{ err error }
-
-func (brokenPlugin) Name() string       { return PluginName }
-func (brokenPlugin) ScriptVersion() int { return ScriptVersion }
-
-func (p brokenPlugin) Handlers() map[string]sdk.Handler {
-	hs := map[string]sdk.Handler{}
-	for name := range (&Server{}).Handlers() {
-		hs[name] = func(context.Context, sdk.Host, []any) (any, error) { return nil, p.err }
-	}
-	hs["status"] = func(context.Context, sdk.Host, []any) (any, error) { return p.err.Error(), nil }
-	return hs
 }
 
 func (s *Server) Name() string       { return PluginName }
