@@ -64,7 +64,7 @@ function! s:install() abort
   call s:check('load_state', s:load_state, 0)
   let not_installed = s:names(goda_pm#sync_ext_action('installer', 'getNotInstalled'))
   call s:check('not installed', not_installed, ['dep.vim', 'foo.vim', 'http-plugin', 'lazy-cmd.vim',
-        \ 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim', 'lazy-map.vim',
+        \ 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim', 'lazy-lua.vim', 'lazy-map.vim',
         \ 'lazy-on-source.vim', 'lazy-path.vim', 'lazy-root.vim', 'merged.vim', 'skipped.vim'])
   call goda_pm#sync_ext_action('installer', 'install')
   call s:check('update_done', g:update_done, 1)
@@ -107,7 +107,7 @@ function! s:update() abort
   close
   call s:check('check_clean', goda_pm#check_clean(), [])
   call s:check('get', sort(keys(goda_pm#get())), ['bar.vim', 'dep.vim', 'foo.vim', 'http-plugin',
-        \ 'lazy-cmd.vim', 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim',
+        \ 'lazy-cmd.vim', 'lazy-event.vim', 'lazy-ft.vim', 'lazy-func.vim', 'lazy-if.vim', 'lazy-lua.vim',
         \ 'lazy-map.vim', 'lazy-on-source.vim', 'lazy-path.vim', 'lazy-root.vim', 'local.vim',
         \ 'merged.vim', 'skipped.vim'])
 
@@ -167,6 +167,11 @@ function! s:update() abort
   execute 'cd' fnameescape($GODA_PM_FILES . '/root/sub')
   call s:check('on_root', get(g:, 'lazy_root'), 1)
   execute 'cd' fnameescape(cwd)
+
+  " on_lua: require() of the module (Neovim).
+  if has('nvim')
+    call s:check('on_lua', luaeval("require('lazy_lua').value"), 42)
+  endif
 
   if has('nvim')
     call s:check('lua get', luaeval("require('goda_pm').get('foo.vim').name"), 'foo.vim')

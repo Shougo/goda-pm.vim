@@ -154,6 +154,7 @@ func setup(t *testing.T) *env {
 	e.repo(t, "lazy-on-source.vim", map[string]string{"plugin/lazy_on_source.vim": "let g:lazy_on_source = 1\n"})
 	e.repo(t, "lazy-root.vim", map[string]string{"plugin/lazy_root.vim": "let g:lazy_root = 1\n"})
 	e.repo(t, "lazy-if.vim", map[string]string{"plugin/lazy_if.vim": "let g:lazy_if = 1\n"})
+	e.repo(t, "lazy-lua.vim", map[string]string{"lua/lazy_lua.lua": "return { value = 42 }\n"})
 
 	// The plugin of the HTTP server: a zip of GitHub's shape.
 	var zb bytes.Buffer
@@ -258,6 +259,10 @@ on_root = 'lazy-root.marker'
 [[plugins]]
 repo = 'example.com/test/lazy-if.vim'
 on_if = "get(g:, 'lazy_if_on')"
+
+[[plugins]]
+repo = 'example.com/test/lazy-lua.vim'
+on_lua = 'lazy_lua'
 
 [ftplugin]
 mergedft = 'let b:ftplugin_mergedft = 1'
