@@ -558,7 +558,7 @@ func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *ava
 	l := runtimeLayout{rtps: slices.Clone(rtps), nonLazy: map[string]bool{}}
 	runtimeIndex := slices.Index(l.rtps, runtimePath)
 	if runtimeIndex < 0 {
-		return l, errors.New("Vim runtime path is not found in runtimepath")
+		return l, errors.New("runtimepath has no Vim runtime path")
 	}
 	add := func(p Plugin) {
 		rtp := p.String("rtp")
