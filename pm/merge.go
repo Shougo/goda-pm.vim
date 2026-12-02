@@ -88,7 +88,7 @@ func (s *Server) mergePlugins(ctx context.Context, h sdk.Host, basePath, name, r
 		tagsPath := docDir + "/tags"
 		var tagLines []string
 		if b, err := os.ReadFile(tagsPath); err == nil {
-			for _, l := range strings.Split(string(b), "\n") {
+			for l := range strings.SplitSeq(string(b), "\n") {
 				if l != "" {
 					tagLines = append(tagLines, l)
 				}
@@ -312,7 +312,7 @@ type markdownTag struct {
 
 func detectTagsInMarkdown(content string) []markdownTag {
 	var tags []markdownTag
-	for _, line := range strings.Split(content, "\n") {
+	for line := range strings.SplitSeq(content, "\n") {
 		m := markdownHeading.FindStringSubmatchIndex(line)
 		if m == nil {
 			continue

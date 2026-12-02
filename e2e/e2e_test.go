@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -376,10 +377,8 @@ func (e *env) run(t *testing.T, phase, name string, args ...string) {
 		t.Fatalf("%s: no result (%v): %v\n%s", phase, err, rerr, out)
 	}
 	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
-	for _, l := range lines {
-		if l == "ok" {
-			return
-		}
+	if slices.Contains(lines, "ok") {
+		return
 	}
 	t.Fatalf("%s:\n%s", phase, strings.Join(lines, "\n"))
 }

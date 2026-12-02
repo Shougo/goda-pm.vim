@@ -2,6 +2,7 @@ package pm
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 )
@@ -114,7 +115,7 @@ func MergeFtplugins(dest, src map[string]string) {
 			dest[filetype] = plugin
 			continue
 		}
-		for _, ft := range strings.Split(strings.TrimPrefix(filetype, "lua_"), "_") {
+		for ft := range strings.SplitSeq(strings.TrimPrefix(filetype, "lua_"), "_") {
 			if cur, ok := dest[ft]; ok && cur != "" {
 				dest[ft] = cur + "\n" + plugin
 			} else {
@@ -129,9 +130,7 @@ func ftpluginOf(v any) map[string]string {
 	out := map[string]string{}
 	switch m := v.(type) {
 	case map[string]string:
-		for k, s := range m {
-			out[k] = s
-		}
+		maps.Copy(out, m)
 	case map[string]any:
 		for k, s := range m {
 			if str, ok := s.(string); ok {

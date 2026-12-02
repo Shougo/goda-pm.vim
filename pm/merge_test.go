@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Shougo/goda.vim/sdk"
@@ -134,12 +135,7 @@ func TestMergePluginsMissingDocs(t *testing.T) {
 		return h
 	}
 	helptags := func(h *testHost) bool {
-		for _, c := range h.calls {
-			if c == "goda_pm#util#_helptags" {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(h.calls, "goda_pm#util#_helptags")
 	}
 	doc := filepath.Join(rtp, "doc", "foo.txt")
 
