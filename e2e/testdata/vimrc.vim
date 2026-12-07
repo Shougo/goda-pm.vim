@@ -101,6 +101,10 @@ function! s:update() abort
   call s:check('help of a merged plugin', s:help('merged.vim'), 'merged.txt')
   call s:check('help of a README', s:help('lazy-func.vim-Usage'), 'README.md')
   call s:check('check_files', goda_pm#check_files(), [])
+  " A hook that fails gives its error (to the installer, which logs it).
+  silent! let s:hook_error = goda_pm#util#_execute_hook({}, 'hook_test', 'test', 'throw "boom"')
+  call s:check('hook error', s:hook_error =~# '^boom (', v:true)
+  call s:check('hook no error', goda_pm#util#_execute_hook({}, 'hook_test', 'test', 'let g:hook_ok = 1'), '')
   new
   call goda_pm#toml_syntax()
   call s:check('toml_syntax', synIDtrans(hlID('tomlVim')) >= 0 && execute('syntax list tomlVim') =~# 'tomlVim', v:true)

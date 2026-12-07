@@ -146,8 +146,11 @@ function goda_pm#util#_substitute_path(path) abort
         \ a:path->tr('\', '/') : a:path
 endfunction
 
+" Call the hook_{hook_name} of the plugins.  Returns the errors of the hooks
+" that failed (shown already): the installer logs them.
 function goda_pm#util#_call_hook(hook_name, plugins = [], args = {}) abort
   const hook = 'hook_' .. a:hook_name
+  let errors = []
   let plugins = a:plugins->goda_pm#util#_get_plugins()->goda_pm#util#_tsort()
         \ ->filter({ _, val ->
         \    ((a:hook_name !=# 'source'
@@ -156,8 +159,11 @@ function goda_pm#util#_call_hook(hook_name, plugins = [], args = {}) abort
         \    && (!val->has_key('if') || val.if->eval())
         \ })
   for plugin in plugins
-    call goda_pm#util#_execute_hook(
+    let error = goda_pm#util#_execute_hook(
           \ plugin, hook, plugin.name, plugin[hook], a:args)
+    if error !=# ''
+      call add(errors, error)
+    endif
   endfor
 
   if a:hook_name ==# 'source' || a:hook_name ==# 'post_source'
@@ -172,15 +178,22 @@ function goda_pm#util#_call_hook(hook_name, plugins = [], args = {}) abort
             \ ->filter({ _, val -> val.sourced })->len()
         " All plugins are sourced
 
-        call goda_pm#util#_execute_hook(
+        let error = goda_pm#util#_execute_hook(
               \ {}, hook, string(hooks.plugins), hooks[hook], a:args)
+        if error !=# ''
+          call add(errors, error)
+        endif
 
         " Skip twice call
         let hooks[hook] = ''
       endif
     endfor
   endif
+
+  return errors
 endfunction
+" Execute the hook of the plugin.  Returns '' or its error (shown already):
+" its exception and where it was thrown.
 function goda_pm#util#_execute_hook(
       \ plugin, hook_name, plugin_name, hook, args = {}) abort
   " Skip twice call
@@ -189,13 +202,14 @@ function goda_pm#util#_execute_hook(
       let a:plugin.called = {}
     endif
     if a:plugin.called->has_key(a:hook->string())
-      return
+      return ''
     endif
   endif
 
   let g:goda_pm#hook_result = v:null
   let g:goda_pm#hook_args = a:args
 
+  let error = ''
   try
     " NOTE: hook may contain \r in Windows
     const cmds = a:hook->split('\r\?\n')
@@ -212,6 +226,7 @@ function goda_pm#util#_execute_hook(
           \        a:plugin_name))
     call goda_pm#util#_error('<stack>'->expand())
     call goda_pm#util#_error(v:exception)
+    let error = v:exception .. ' (' .. v:throwpoint .. ')'
   endtry
 
   let g:goda_pm#hook_args = v:null
@@ -219,6 +234,7 @@ function goda_pm#util#_execute_hook(
   if !a:plugin->empty()
     let a:plugin.called[string(a:hook)] = v:true
   endif
+  return error
 endfunction
 
 function goda_pm#util#_tsort(plugins) abort
