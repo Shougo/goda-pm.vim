@@ -112,7 +112,7 @@ func setup(t *testing.T) *env {
 	}
 	write(t, gitconfig, fmt.Sprintf("[user]\n\tname = goda-pm\n\temail = goda-pm@example.com\n"+
 		"[init]\n\tdefaultBranch = main\n[url %q]\n\tinsteadOf = https://example.com/\n", url+"/remotes/"))
-	e.vars = append(os.Environ(),
+	e.vars = append(environ(),
 		"GIT_CONFIG_GLOBAL="+gitconfig,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
@@ -417,4 +417,21 @@ func TestNeovim(t *testing.T) {
 	scenario(t, e, func(phase string) {
 		e.run(t, phase, nvim, "--headless", "-u", vimrc(t), "-i", "NONE", "-n")
 	})
+}
+
+// environ is that of the test without the variables of a Vim or a Neovim
+// it may run in (a terminal of it, goda-term-ui-shell.vim): their runtime
+// ($VIMRUNTIME of Neovim for Vim, say) would be that of the editor of the
+// test, without its syntax and highlights.
+func environ() []string {
+	var env []string
+	for _, e := range os.Environ() {
+		name, _, _ := strings.Cut(e, "=")
+		switch name {
+		case "VIM", "VIMRUNTIME", "MYVIMRC", "VIMINIT", "NVIM", "NVIM_LISTEN_ADDRESS":
+			continue
+		}
+		env = append(env, e)
+	}
+	return env
 }
