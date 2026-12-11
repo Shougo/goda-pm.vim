@@ -250,7 +250,9 @@ function! s:needs_build() abort
   unlet g:goda_pm#binary
   try
     let bin = goda#configured#new('pm').binary()
-    call s:check('needs_build cache', stridx(bin, $XDG_CACHE_HOME), 0)
+    " (Neovim 0.13 gives stdpath() with slashes on MS-Windows.)
+    call s:check('needs_build cache',
+          \ stridx(tr(bin, '\', '/'), tr($XDG_CACHE_HOME, '\', '/')), 0)
     call s:check('needs_build none', Needs(), v:true)
     " (Newer than the configuration, in seconds.)
     sleep 1100m

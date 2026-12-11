@@ -102,6 +102,15 @@ func setup(t *testing.T) *env {
 		t.Skip("no git")
 	}
 	dir := t.TempDir()
+	if runtime.GOOS == "windows" {
+		// The long names (runneradmin, not RUNNER~1): Neovim 0.13 gives the
+		// long ones in stdpath() once the directory is there.
+		long, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir = long
+	}
 	e := &env{dir: dir}
 	slash := filepath.ToSlash(dir)
 	gitconfig := filepath.Join(dir, "gitconfig")
