@@ -102,7 +102,7 @@ those of the TOML files), and CheckFiles, Ftplugins, Groups, HooksFiles,
 MultipleHooks and StateLines, as dpp.vim's.
 
 |goda_pm#make_state()| builds the configuration when it is newer than the
-binary; |goda_pm#build()| builds it.
+binary; |goda#rebuild()| ("pm") builds it.
 
 g:goda_pm#config_dir                                    *g:goda_pm#config_dir*
 		The configuration module.
@@ -166,12 +166,10 @@ The state sets |g:goda#workspace| of goda.vim to the directories of the
 plugins that are Go modules: |goda#build()| (the build() of the goda.vim
 plugins) builds their binaries with the plugins installed (and those of a
 local directory), not with the versions their configurations require.
-After an update, build them again, with no "go get -u":
->toml
-	[[plugins]]
-	repo = 'Shougo/goda-fi.vim'
-	hook_post_update = 'call goda_fi#build()'
-<
+After an update, they are built again, with no "go get -u": when they
+start (their sources are newer, |goda#outdated()|), and at once by the
+installer, for the plugins loaded (|goda#rebuild()|, goda.vim 0.20.0 or
+later).  No hook_post_update is needed for them.
 The go.mod of a configuration is not updated by this, and it is still used
 where the workspace is not (gopls, the first build, a plugin it does not
 require yet): see |g:goda#workspace|.
@@ -717,6 +715,8 @@ goda_pm#exts()
 
                                                              *goda_pm#build()*
 goda_pm#build()
+		Deprecated: |goda#rebuild()| ("pm"; goda.vim 0.20.0 or
+		later).
 		Build the configuration into |g:goda_pm#binary|, with
 		|goda#build()| of goda.vim.  The running binary is stopped,
 		and the new one starts with the next request.
@@ -728,13 +728,8 @@ goda_pm#build()
 		the binary starts: the configuration edited (or a plugin
 		updated) in this Vim is built before the action runs.
 		While the binary runs an action or makes the state, the
-		build waits for them: hook_post_update of goda-pm.vim can
-		call it.
->toml
-		[[plugins]]
-		repo = 'Shougo/goda-pm.vim'
-		hook_post_update = 'call goda_pm#build()'
-<
+		build waits for them (|goda#rebuild()| too): the installer
+		builds the binaries in its action.
 
                                                        *goda_pm#toml_syntax()*
 goda_pm#toml_syntax()

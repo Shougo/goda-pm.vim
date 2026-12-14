@@ -18,9 +18,11 @@ let s:version = #{version: 2, module: 'github.com/Shougo/goda-pm.vim'}
 
 " The calls that are waited for (goda_pm#_done()), by id.
 let s:results = {}
-" The calls the binary runs, by id: goda_pm#build() waits for them.
+" The calls the binary runs, by id: a build waits for them.
 let s:running = {}
-let s:build_waits = 0
+" What waits for the running calls: "build" (the binary of goda-pm) or
+" "rebuild" (goda#rebuild() of every plugin), or "".
+let s:waits = ''
 let s:next_id = 0
 
 " ---------------------------------------------------------------------------
@@ -30,7 +32,9 @@ let s:next_id = 0
 " lazy loading do not need goda.vim.
 function! s:goda() abort
   if !exists('s:configured')
-    let s:configured = goda#configured#new('pm', s:version)
+    " goda#rebuild() builds it with s:build().
+    let s:configured = goda#configured#new('pm',
+          \ extend(#{rebuild: function('s:build')}, s:version))
   endif
   return s:configured
 endfunction
@@ -41,22 +45,54 @@ endfunction
 " build fails, the previous binary keeps running.
 "
 " While the binary runs an action or makes the state (a hook_post_update of
-" the installer calls it, say), the build waits for them: it would stop the
+" the installer builds it, say), the build waits for them: it would stop the
 " binary in the middle of them.
-function! goda_pm#build() abort
+function! s:build() abort
   if !empty(s:running) && goda#is_running('pm')
-    let s:build_waits = 1
+    if s:waits ==# ''
+      let s:waits = 'build'
+    endif
     echomsg 'goda-pm: the build waits for the running actions'
     return
   endif
   let s:running = {}
   call s:goda().build()
-  call s:goda().register()
 endfunction
 
-function! s:build_waited(...) abort
+" Deprecated: goda#rebuild('pm') (goda.vim 0.20.0 or later) builds it.
+function! goda_pm#build() abort
+  call s:register()
+  if exists('*goda#rebuild')
+    call goda#rebuild('pm')
+  else
+    call s:build()
+    call s:goda().register()
+  endif
+endfunction
+
+" Build the binaries of the plugins again with goda#rebuild() of goda.vim,
+" once the calls running are done: the installer calls it after an update,
+" in its action (and the binary of goda-pm is one of them).
+function! goda_pm#_rebuild() abort
+  if !exists('*goda#rebuild')
+    return
+  endif
+  call s:register()
+  if !empty(s:running) && goda#is_running('pm')
+    let s:waits = 'rebuild'
+    return
+  endif
+  call goda#rebuild()
+endfunction
+
+function! s:waited(what, ...) abort
   try
-    call goda_pm#build()
+    if a:what ==# 'rebuild'
+      call goda#rebuild()
+    else
+      call s:build()
+      call s:goda().register()
+    endif
   catch
     call goda_pm#util#_error(v:exception)
   endtry
@@ -109,7 +145,8 @@ function! s:prepare() abort
     throw 'goda-pm: it is disabled in sudo'
   endif
   if s:needs_build()
-    call goda_pm#build()
+    call s:build()
+    call s:goda().register()
   endif
   call s:register()
 endfunction
@@ -147,10 +184,10 @@ function! goda_pm#_done(id, result, error) abort
   if has_key(s:running, a:id)
     call remove(s:running, a:id)
   endif
-  if s:build_waits && empty(s:running)
+  if s:waits !=# '' && empty(s:running)
     " Not in the call of the binary: the build stops it.
-    let s:build_waits = 0
-    call timer_start(0, function('s:build_waited'))
+    call timer_start(0, function('s:waited', [s:waits]))
+    let s:waits = ''
   endif
   if has_key(s:results, a:id)
     let s:results[a:id] = [a:result, a:error]

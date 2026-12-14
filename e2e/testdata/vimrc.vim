@@ -184,8 +184,13 @@ function! s:update() abort
 
   " Update: foo.vim has a new commit.
   call s:check('exts', goda_pm#exts().installer->index('update') >= 0, v:true)
-  " hook_post_update builds goda-pm: after the update.
+  " hook_post_update builds goda-pm (goda_pm#build()), and the installer
+  " every plugin (goda_pm#_rebuild()): after the update. Another plugin
+  " registered with a build, which goda#rebuild() builds.
   let g:test_build = 1
+  let g:test_rebuilt = 0
+  call goda#register('rebuilt', tempname(),
+        \ #{build: {-> execute('let g:test_rebuilt += 1')}, bin: tempname()})
   let bin_time = getftime(g:goda_pm#binary)
   call goda_pm#sync_ext_action('installer', 'update')
   call s:check('update_done', g:update_done, 1)
@@ -216,6 +221,7 @@ function! s:update() abort
   call s:check('built', messages =~# 'goda-pm: built', 1)
   call s:check('binary replaced', getftime(g:goda_pm#binary) >= bin_time, 1)
   call s:check('new binary', goda_pm#exts().installer->index('update') >= 0, v:true)
+  call s:check('rebuilt', g:test_rebuilt, 1)
 endfunction
 
 function! s:updated() abort
