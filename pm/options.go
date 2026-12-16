@@ -1,6 +1,7 @@
 package pm
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 )
@@ -42,7 +43,8 @@ func DefaultOptions() Options {
 
 // DecodeParams decodes params over dst, a pointer to the params of an ext or
 // a protocol that holds their defaults: the params given replace them, the
-// others stay. Unknown params are ignored.
+// others stay. A param that is not in dst is an error, as in goda-cmp and
+// goda-fi: a name mistyped is not ignored.
 func DecodeParams(params Params, dst any) error {
 	if len(params) == 0 {
 		return nil
@@ -51,8 +53,27 @@ func DecodeParams(params Params, dst any) error {
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal(b, dst); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
 		return fmt.Errorf("params: %w", err)
+	}
+	return nil
+}
+
+// DecodeAttrs decodes the attributes of a plugin for an ext or a protocol
+// (its extAttrs, its protocolAttrs) over dst. The attributes of the other
+// exts are there too: unknown attributes are ignored.
+func DecodeAttrs(attrs map[string]any, dst any) error {
+	if len(attrs) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(attrs)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(b, dst); err != nil {
+		return fmt.Errorf("attrs: %w", err)
 	}
 	return nil
 }

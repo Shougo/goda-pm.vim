@@ -107,11 +107,25 @@ func TestDecodeParams(t *testing.T) {
 		B string `json:"b"`
 	}
 	p := params{A: 1, B: "x"}
-	if err := DecodeParams(Params{"b": "y", "unknown": 1}, &p); err != nil {
+	if err := DecodeParams(Params{"b": "y"}, &p); err != nil {
 		t.Fatal(err)
 	}
 	if p != (params{A: 1, B: "y"}) {
 		t.Errorf("got %+v", p)
+	}
+	if err := DecodeParams(Params{"unknown": 1}, &p); err == nil {
+		t.Error("an unknown param is accepted")
+	}
+}
+
+// The attributes of the other exts are ignored.
+func TestDecodeAttrs(t *testing.T) {
+	type attrs struct {
+		A string `json:"a"`
+	}
+	var a attrs
+	if err := DecodeAttrs(map[string]any{"a": "x", "other": 1}, &a); err != nil || a.A != "x" {
+		t.Errorf("got %+v %v", a, err)
 	}
 }
 
