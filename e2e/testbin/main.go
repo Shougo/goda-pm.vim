@@ -17,9 +17,9 @@ import (
 
 func main() {
 	b := pm.New()
-	b.AddProtocol(git.New())
+	b.AddProtocol(git.New(git.Params{}))
 	b.AddProtocol(http.New())
-	b.AddExt(installer.New())
+	b.AddExt(installer.New(installer.Params{}))
 	b.SetConfig(config)
 	b.Main()
 }

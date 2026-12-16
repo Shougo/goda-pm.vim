@@ -3,9 +3,9 @@ module github.com/Shougo/goda-pm.vim/e2e
 go 1.26.0
 
 require (
-	github.com/Shougo/goda-pm-ext v0.2.1
+	github.com/Shougo/goda-pm-ext v0.3.0
 	github.com/Shougo/goda-pm-ext-lazy.vim v0.2.0
-	github.com/Shougo/goda-pm.vim v0.5.2
+	github.com/Shougo/goda-pm.vim v0.6.1
 )
 
 require (
