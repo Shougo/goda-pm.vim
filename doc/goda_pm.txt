@@ -169,7 +169,9 @@ local directory), not with the versions their configurations require.
 After an update, they are built again, with no "go get -u": when they
 start (their sources are newer, |goda#outdated()|), and at once by the
 installer, for the plugins loaded (|goda#rebuild()|, goda.vim 0.20.0 or
-later).  No hook_post_update is needed for them.
+later; in the background with goda.vim 0.22.0 or later,
+|goda#rebuild_async()|: the editor is not held while go builds them).  No
+hook_post_update is needed for them.
 The go.mod of a configuration is not updated by this, and it is still used
 where the workspace is not (gopls, the first build, a plugin it does not
 require yet): see |g:goda#workspace|.

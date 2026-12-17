@@ -23,6 +23,7 @@ instead of TypeScript, and no Deno.
   are built again when they start (goda.vim 0.14.2 or later), or by the
   installer at once for the plugins loaded (goda.vim 0.20.0 or later, and
   goda-pm-ext 0.2.1 or later): no `hook_post_update` is needed for them.
+  With goda.vim 0.22.0 or later, go builds them in the background.
 
 Before 1.0.0, a change that breaks extensions or configurations is made only
 in a minor version and said in its release.

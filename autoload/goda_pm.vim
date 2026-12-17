@@ -73,11 +73,19 @@ endfunction
 " Build the binaries of the plugins again with goda#rebuild() of goda.vim,
 " once the calls running are done: the installer calls it after an update,
 " in its action (and the binary of goda-pm is one of them).
+"
+" With goda#rebuild_async() (goda.vim 0.22.0), the go commands run in the
+" background at once, and only the binaries built are put in place after
+" them: that of goda-pm once the calls running are done (s:build()).
 function! goda_pm#_rebuild() abort
   if !exists('*goda#rebuild')
     return
   endif
   call s:register()
+  if exists('*goda#rebuild_async')
+    call goda#rebuild_async()
+    return
+  endif
   if !empty(s:running) && goda#is_running('pm')
     let s:waits = 'rebuild'
     return

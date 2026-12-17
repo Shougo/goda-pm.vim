@@ -210,9 +210,12 @@ function! s:update() abort
   call s:check('make_state_post', g:make_state_post, 1)
   call s:check('unknown action', goda_pm#sync_ext_action('installer', 'nope'), 0)
 
-  " The build after the update.
+  " The build after the update (and those in the background, with
+  " goda#rebuild_async()).
   let waited = 0
-  while execute('messages') !~# 'goda-pm: built' && waited < 120000
+  while (execute('messages') !~# 'goda-pm: built'
+        \ || exists('*goda#rebuilding') && goda#rebuilding())
+        \ && waited < 120000
     sleep 100m
     let waited += 100
   endwhile
