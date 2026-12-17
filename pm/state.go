@@ -550,10 +550,10 @@ type runtimeLayout struct {
 }
 
 // layoutRuntimepath puts the plugins loaded at startup (not lazy, by
-// priority, then their dependencies) before the runtime of Vim, and their
-// after directories after it; rtpDir (the merged plugins) is the last before
-// the runtime, rtpDir/after the last of all. It marks those plugins
-// "sourced".
+// priority, then their dependencies not loaded at startup themselves),
+// each once, before the runtime of Vim, and their after directories after
+// it; rtpDir (the merged plugins) is the last before the runtime,
+// rtpDir/after the last of all. It marks those plugins "sourced".
 func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *availablePlugins) (runtimeLayout, error) {
 	l := runtimeLayout{rtps: slices.Clone(rtps), nonLazy: map[string]bool{}}
 	runtimeIndex := slices.Index(l.rtps, runtimePath)
@@ -600,6 +600,10 @@ func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *ava
 		add(p)
 	}
 	for _, d := range depends {
+		// A plugin loaded at startup is already there.
+		if l.nonLazy[d] {
+			continue
+		}
 		p := available.byName[d]
 		add(p)
 		if p.String("rtp") != "" {

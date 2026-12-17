@@ -65,6 +65,23 @@ func TestLayoutRuntimepath(t *testing.T) {
 	}
 }
 
+// A plugin loaded at startup that one loaded at startup depends on, or
+// that depends on itself, is put once, and its hook_source too.
+func TestLayoutRuntimepathLoadedDependency(t *testing.T) {
+	a := Plugin{"name": "a", "rtp": "/a", "hook_source": "a"}
+	b := Plugin{"name": "b", "rtp": "/b", "depends": []any{"a", "b"}, "hook_source": "b"}
+	l, err := layoutRuntimepath([]string{"/runtime"}, "/runtime", "/state/.goda_pm", available(a, b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"/b", "/a", "/state/.goda_pm", "/runtime", "/state/.goda_pm/after"}; !reflect.DeepEqual(l.rtps, want) {
+		t.Errorf("rtps: got %q, want %q", l.rtps, want)
+	}
+	if want := []string{"a", "b"}; !reflect.DeepEqual(l.hookSources, want) {
+		t.Errorf("hookSources: got %q, want %q", l.hookSources, want)
+	}
+}
+
 func TestInlineLines(t *testing.T) {
 	vim := "\" comment\r\nset number\n\n  \" indented\nlet g:a = 1"
 	if got, want := inlineLines("/a/inline.vim", vim, false), []string{"set number", "let g:a = 1"}; !reflect.DeepEqual(got, want) {
