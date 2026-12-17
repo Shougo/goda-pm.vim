@@ -552,14 +552,18 @@ type runtimeLayout struct {
 // layoutRuntimepath puts the plugins loaded at startup (not lazy, by
 // priority, then their dependencies not loaded at startup themselves),
 // each once, before the runtime of Vim, and their after directories after
-// it; rtpDir (the merged plugins) is the last before the runtime,
-// rtpDir/after the last of all. It marks those plugins "sourced".
+// it; rtpDir (the merged plugins) is the last before the runtime, and
+// rtpDir/after the last of the after directories of the plugins, before
+// those of the user. It marks those plugins "sourced".
 func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *availablePlugins) (runtimeLayout, error) {
 	l := runtimeLayout{rtps: slices.Clone(rtps), nonLazy: map[string]bool{}}
 	runtimeIndex := slices.Index(l.rtps, runtimePath)
 	if runtimeIndex < 0 {
 		return l, errors.New("runtimepath has no Vim runtime path")
 	}
+	// afters is the number of the after directories of the plugins, just
+	// after the runtime.
+	afters := 0
 	add := func(p Plugin) {
 		rtp := p.String("rtp")
 		if rtp == "" {
@@ -569,6 +573,7 @@ func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *ava
 			l.rtps = slices.Insert(l.rtps, runtimeIndex, rtp)
 			if after := rtp + "/after"; isDir(after) {
 				l.rtps = slices.Insert(l.rtps, slices.Index(l.rtps, runtimePath)+1, after)
+				afters++
 			}
 		}
 		p["sourced"] = true
@@ -613,7 +618,9 @@ func layoutRuntimepath(rtps []string, runtimePath, rtpDir string, available *ava
 		}
 	}
 	l.rtps = slices.Insert(l.rtps, slices.Index(l.rtps, runtimePath), rtpDir)
-	l.rtps = append(l.rtps, rtpDir+"/after")
+	// rtpDir/after is after those of the plugins, but before those of the
+	// user (~/.vim/after), so that the user overrides it.
+	l.rtps = slices.Insert(l.rtps, slices.Index(l.rtps, runtimePath)+1+afters, rtpDir+"/after")
 	return l, nil
 }
 

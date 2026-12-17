@@ -435,10 +435,12 @@ priority	(Number)
 		the earlier one in the configuration is put later.
 		The dependencies (|goda-pm-plugin-option-depends|) not loaded
 		at startup themselves come before them all, and the merged
-		plugins (|goda-pm-merge|) after them all.  For the plugins A
-		(priority 10) and B (priority 0), 'runtimepath' is: >
+		plugins (|goda-pm-merge|) after them all, but before the
+		"after" directories of your own, so that yours override
+		them.  For the plugins A (priority 10) and B (priority 0),
+		'runtimepath' is: >
 			~/.vim, B, A, {merged}, $VIMRUNTIME,
-			B/after, A/after, ~/.vim/after, {merged}/after
+			B/after, A/after, {merged}/after, ~/.vim/after
 <
 		Default: 0
 

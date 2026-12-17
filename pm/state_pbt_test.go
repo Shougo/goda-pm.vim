@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.ymotongpoo.com/pbt"
@@ -161,7 +162,9 @@ func layout(t *pbt.T, c layoutCase) runtimeLayout {
 	return l
 }
 
-// rtpDir is just before the runtime, and rtpDir/after is the last.
+// rtpDir is just before the runtime, and rtpDir/after is after the after
+// directories of the plugins, just before the directories of the user
+// after the runtime (~/.vim/after).
 func TestPBTLayoutRtpDir(t *testing.T) {
 	base := pbtRtpDirs(t)
 	pbt.Check(t, func(t *pbt.T) {
@@ -171,8 +174,18 @@ func TestPBTLayoutRtpDir(t *testing.T) {
 		if ri < 1 || l.rtps[ri-1] != pbtRtpDir {
 			t.Fatalf("%q is not just before the runtime: %q", pbtRtpDir, l.rtps)
 		}
-		if l.rtps[len(l.rtps)-1] != pbtRtpDir+"/after" {
-			t.Fatalf("%q is not the last: %q", pbtRtpDir+"/after", l.rtps)
+		ai := slices.Index(l.rtps, pbtRtpDir+"/after")
+		if ai < ri {
+			t.Fatalf("%q is not after the runtime: %q", pbtRtpDir+"/after", l.rtps)
+		}
+		for _, e := range l.rtps[ri+1 : ai] {
+			if !strings.HasPrefix(e, base) {
+				t.Fatalf("%q is between the runtime and %q: %q", e, pbtRtpDir+"/after", l.rtps)
+			}
+		}
+		user := c.rtps[slices.Index(c.rtps, pbtRuntime)+1:]
+		if rest := l.rtps[ai+1:]; !slices.Equal(rest, user) {
+			t.Fatalf("after %q: got %q, want those of the user %q", pbtRtpDir+"/after", rest, user)
 		}
 		if countOf(l.rtps, pbtRuntime) != 1 {
 			t.Fatalf("the runtime is not once: %q", l.rtps)

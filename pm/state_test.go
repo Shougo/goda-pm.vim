@@ -36,9 +36,11 @@ func TestLayoutRuntimepath(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Each plugin goes just before the runtime: the last one added comes
-	// first. Its after directory goes just after the runtime.
+	// first. Its after directory goes just after the runtime. The after
+	// directory of the merged plugins is after them, before that of the
+	// user.
 	want := []string{"/user", "/dep", withAfter, "/low", "/high", "/state/.goda_pm", "/runtime",
-		withAfter + "/after", "/user/after", "/state/.goda_pm/after"}
+		withAfter + "/after", "/state/.goda_pm/after", "/user/after"}
 	if !reflect.DeepEqual(l.rtps, want) {
 		t.Errorf("rtps:\n got %q\nwant %q", l.rtps, want)
 	}
