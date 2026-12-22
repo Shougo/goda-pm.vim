@@ -25,21 +25,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-)
 
-// editor is the executable of Vim or Neovim: $GODA_VIM or $GODA_NVIM, or
-// the one in PATH.
-func editor(t *testing.T, env, name string) string {
-	t.Helper()
-	if p := os.Getenv(env); p != "" {
-		return p
-	}
-	p, err := exec.LookPath(name)
-	if err != nil {
-		t.Skipf("no %s", name)
-	}
-	return p
-}
+	"github.com/Shougo/goda.vim/sdk/e2etest"
+)
 
 func write(t *testing.T, path, content string) {
 	t.Helper()
@@ -121,7 +109,7 @@ func setup(t *testing.T) *env {
 	}
 	write(t, gitconfig, fmt.Sprintf("[user]\n\tname = goda-pm\n\temail = goda-pm@example.com\n"+
 		"[init]\n\tdefaultBranch = main\n[url %q]\n\tinsteadOf = https://example.com/\n", url+"/remotes/"))
-	e.vars = append(environ(),
+	e.vars = append(e2etest.Environ(),
 		"GIT_CONFIG_GLOBAL="+gitconfig,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_TERMINAL_PROMPT=0",
@@ -282,13 +270,7 @@ plugins = ['lazy-cmd.vim', 'dep.vim']
 hook_source = 'let g:multiple_source = 1'
 `)
 
-	bin := filepath.Join(dir, "goda-pm")
-	if runtime.GOOS == "windows" {
-		bin += ".exe"
-	}
-	if out, err := exec.Command("go", "build", "-o", bin, "./testbin").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
+	bin := e2etest.Build(t, "goda-pm", "./testbin")
 	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
@@ -309,9 +291,9 @@ hook_source = 'let g:multiple_source = 1'
 	write(t, filepath.Join(cfg, "go.mod"), configGoMod(t))
 	e.vars = append(e.vars,
 		"GODA_PM_CONFIG_DIR="+cfg,
-		"GODA_VIM_DIR="+moduleDir(t, "github.com/Shougo/goda.vim"),
+		"GODA_VIM_DIR="+e2etest.ModuleDir(t, "github.com/Shougo/goda.vim"),
 		"GODA_PM_DIR="+root,
-		"GODA_PM_EXT_LAZY_DIR="+moduleDir(t, "github.com/Shougo/goda-pm-ext-lazy.vim"),
+		"GODA_PM_EXT_LAZY_DIR="+e2etest.ModuleDir(t, "github.com/Shougo/goda-pm-ext-lazy.vim"),
 		"GODA_PM_BINARY="+bin,
 		"GODA_PM_FILES="+files,
 		"GODA_PM_LOCAL="+local,
@@ -319,16 +301,6 @@ hook_source = 'let g:multiple_source = 1'
 		"GODA_PM_RESULT="+filepath.Join(dir, "result"),
 	)
 	return e
-}
-
-// moduleDir is the directory of the module path this module requires.
-func moduleDir(t *testing.T, path string) string {
-	t.Helper()
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", path).Output()
-	if err != nil {
-		t.Fatalf("go list %s: %v", path, err)
-	}
-	return strings.TrimSpace(string(out))
 }
 
 // configGoMod is the go.mod of the configuration: the requirements and the
@@ -413,7 +385,7 @@ func scenario(t *testing.T, e *env, run func(phase string)) {
 }
 
 func TestVim(t *testing.T) {
-	vim := editor(t, "GODA_VIM", "vim")
+	vim := e2etest.Editor(t, "GODA_VIM", "vim")
 	e := setup(t)
 	scenario(t, e, func(phase string) {
 		e.run(t, phase, vim, "-N", "-u", vimrc(t), "-U", "NONE", "-i", "NONE", "-n", "-es")
@@ -421,26 +393,9 @@ func TestVim(t *testing.T) {
 }
 
 func TestNeovim(t *testing.T) {
-	nvim := editor(t, "GODA_NVIM", "nvim")
+	nvim := e2etest.Editor(t, "GODA_NVIM", "nvim")
 	e := setup(t)
 	scenario(t, e, func(phase string) {
 		e.run(t, phase, nvim, "--headless", "-u", vimrc(t), "-i", "NONE", "-n")
 	})
-}
-
-// environ is that of the test without the variables of a Vim or a Neovim
-// it may run in (a terminal of it, goda-term-ui-shell.vim): their runtime
-// ($VIMRUNTIME of Neovim for Vim, say) would be that of the editor of the
-// test, without its syntax and highlights.
-func environ() []string {
-	var env []string
-	for _, e := range os.Environ() {
-		name, _, _ := strings.Cut(e, "=")
-		switch name {
-		case "VIM", "VIMRUNTIME", "MYVIMRC", "VIMINIT", "NVIM", "NVIM_LISTEN_ADDRESS":
-			continue
-		}
-		env = append(env, e)
-	}
-	return env
 }
