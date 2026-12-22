@@ -36,68 +36,24 @@ func (s *Server) mergePlugins(ctx context.Context, h sdk.Host, basePath, name, r
 	mergeDocs := !sameDocs(loadRecordDocs(basePath, name), recordDocs) ||
 		docsMissing(docDir, skip, plugins)
 	if mergeDocs {
-		entries, err := os.ReadDir(docDir)
-		if err != nil {
+		if err := removeEntries(docDir); err != nil {
 			return err
 		}
-		for _, e := range entries {
-			if err := os.RemoveAll(filepath.Join(docDir, e.Name())); err != nil {
-				return err
-			}
-		}
 	}
-	srcs := []string{"ftdetect"}
-	if mergeDocs {
-		srcs = []string{"doc", "ftdetect"}
-	}
-	// What could not be placed: said once, at the end (dpp.vim throws).
-	var failed []error
+	m := merger{windows: windows, skip: skip}
 	docsFailed := false
 	for _, p := range plugins {
 		path := p.String("path")
-		for _, src := range srcs {
-			srcDir := path + "/" + src
-			if path == "" || !isDir(srcDir) {
-				continue
-			}
-			entries, err := os.ReadDir(srcDir)
-			if err != nil {
-				continue
-			}
-			dest := ftdetectDir
-			if src == "doc" {
-				dest = docDir
-			}
-			for _, e := range entries {
-				if skip.MatchString(e.Name()) {
-					continue
-				}
-				if errs := linkPath(windows, filepath.Join(srcDir, e.Name()), filepath.Join(dest, e.Name())); len(errs) > 0 {
-					failed = append(failed, errs...)
-					docsFailed = docsFailed || src == "doc"
-				}
-			}
+		if path == "" {
+			continue
 		}
+		if mergeDocs && m.link(path+"/doc", docDir, nil) {
+			docsFailed = true
+		}
+		m.link(path+"/ftdetect", ftdetectDir, nil)
 	}
 	if mergeDocs {
-		if hasHelpFiles(docDir) {
-			if _, err := h.Call(ctx, "goda_pm#util#_helptags", docDir); err != nil {
-				s.printError(ctx, h, ":helptags failed: %v", err)
-			}
-		}
-		tagsPath := docDir + "/tags"
-		var tagLines []string
-		if b, err := os.ReadFile(tagsPath); err == nil {
-			for l := range strings.SplitSeq(string(b), "\n") {
-				if l != "" {
-					tagLines = append(tagLines, l)
-				}
-			}
-		}
-		tagLines = append(tagLines, generateTaglines(plugins)...)
-		slices.Sort(tagLines)
-		tagLines = slices.Compact(tagLines)
-		if err := os.WriteFile(tagsPath, []byte(strings.Join(tagLines, "\n")), 0o644); err != nil {
+		if err := s.writeTags(ctx, h, docDir, plugins); err != nil {
 			return err
 		}
 		// Not when a document is missing: they are merged again next time
@@ -112,31 +68,91 @@ func (s *Server) mergePlugins(ctx context.Context, h sdk.Host, basePath, name, r
 			}
 		}
 	}
-
-	defaultSkip := map[string]bool{
-		".git": true, "deno.json": true, "deno.jsonc": true, "doc": true,
-		"ftdetect": true, "import_map.json": true, "import_map.jsonc": true,
-	}
 	for _, p := range plugins {
-		path := p.String("path")
-		if !p.Bool("merged") || !isDir(path) {
-			continue
-		}
-		entries, err := os.ReadDir(path)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if defaultSkip[e.Name()] || skip.MatchString(e.Name()) {
-				continue
-			}
-			failed = append(failed, linkPath(windows, filepath.Join(path, e.Name()), filepath.Join(rtpDir, e.Name()))...)
+		if p.Bool("merged") {
+			m.link(p.String("path"), rtpDir, notMerged)
 		}
 	}
-	if len(failed) > 0 {
-		s.printError(ctx, h, "%d files could not be merged into %s: %v", len(failed), rtpDir, failed[0])
+	if len(m.failed) > 0 {
+		s.printError(ctx, h, "%d files could not be merged into %s: %v", len(m.failed), rtpDir, m.failed[0])
 	}
 	return nil
+}
+
+// notMerged are the entries of a merged plugin that are not linked: not of
+// the runtime, or linked apart.
+var notMerged = map[string]bool{
+	".git": true, "deno.json": true, "deno.jsonc": true, "doc": true,
+	"ftdetect": true, "import_map.json": true, "import_map.jsonc": true,
+}
+
+// merger links files of the plugins, but those skip matches.
+type merger struct {
+	windows bool
+	skip    *regexp.Regexp
+	// failed: what could not be placed, said once, at the end (dpp.vim
+	// throws).
+	failed []error
+}
+
+// link links the entries of the directory src into dest, but those of
+// except. It reports whether one could not be placed. Without the directory,
+// it does nothing.
+func (m *merger) link(src, dest string, except map[string]bool) (failed bool) {
+	if !isDir(src) {
+		return false
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if except[e.Name()] || m.skip.MatchString(e.Name()) {
+			continue
+		}
+		if errs := linkPath(m.windows, filepath.Join(src, e.Name()), filepath.Join(dest, e.Name())); len(errs) > 0 {
+			m.failed = append(m.failed, errs...)
+			failed = true
+		}
+	}
+	return failed
+}
+
+// removeEntries empties the directory dir.
+func removeEntries(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeTags writes the tags of the documents in docDir: those of :helptags,
+// and those made for the plugins (generateTaglines).
+func (s *Server) writeTags(ctx context.Context, h sdk.Host, docDir string, plugins []Plugin) error {
+	if hasHelpFiles(docDir) {
+		if _, err := h.Call(ctx, "goda_pm#util#_helptags", docDir); err != nil {
+			s.printError(ctx, h, ":helptags failed: %v", err)
+		}
+	}
+	tagsPath := docDir + "/tags"
+	var tagLines []string
+	if b, err := os.ReadFile(tagsPath); err == nil {
+		for l := range strings.SplitSeq(string(b), "\n") {
+			if l != "" {
+				tagLines = append(tagLines, l)
+			}
+		}
+	}
+	tagLines = append(tagLines, generateTaglines(plugins)...)
+	slices.Sort(tagLines)
+	tagLines = slices.Compact(tagLines)
+	return os.WriteFile(tagsPath, []byte(strings.Join(tagLines, "\n")), 0o644)
 }
 
 // linkPath links src (a file, or the files of a directory, recursively) to
