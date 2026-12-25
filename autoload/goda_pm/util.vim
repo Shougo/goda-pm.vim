@@ -378,9 +378,13 @@ function goda_pm#util#_check_clean() abort
         \ ->map({ _, val -> goda_pm#util#_substitute_path(val.path) })
   const path = goda_pm#util#_substitute_path(
         \ 'repos/*/*/*'->globpath(g:goda_pm.settings.base_path, v:true))
+  " Not a directory with a plugin in it ("gitlab.com/group/subgroup/name"),
+  " nor one in a plugin ("name/autoload/name" of a plugin of an URL).
   return path->split("\n")->filter( { _, val ->
         \  val->isdirectory() && val->fnamemodify(':t') !=# 'goda-pm.vim'
-        \  && plugins_directories->index(val) < 0
+        \  && plugins_directories->copy()->filter({ _, dir ->
+        \       stridx(dir .. '/', val .. '/') == 0
+        \       || stridx(val .. '/', dir .. '/') == 0 })->empty()
         \ })
 endfunction
 

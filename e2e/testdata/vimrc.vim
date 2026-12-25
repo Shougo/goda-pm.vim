@@ -225,6 +225,24 @@ function! s:update() abort
   call s:check('binary replaced', getftime(g:goda_pm#binary) >= bin_time, 1)
   call s:check('new binary', goda_pm#exts().installer->index('update') >= 0, v:true)
   call s:check('rebuilt', g:test_rebuilt, 1)
+
+  " goda_pm#check_clean(): only what is of no plugin.
+  let repos = g:goda_pm.settings.base_path . '/repos'
+  for dir in ['/example.com/group/sub/deep.vim', '/single/autoload/single',
+        \ '/example.com/test/gone.vim']
+    call mkdir(repos . dir, 'p')
+  endfor
+  let g:goda_pm.state.plugins['deep.vim'] =
+        \ #{name: 'deep.vim', path: repos . '/example.com/group/sub/deep.vim'}
+  let g:goda_pm.state.plugins.single = #{name: 'single', path: repos . '/single'}
+  call s:check('check_clean', goda_pm#check_clean()
+        \ ->map({_, d -> fnamemodify(d, ':t')}), ['gone.vim'])
+  unlet g:goda_pm.state.plugins['deep.vim'] g:goda_pm.state.plugins.single
+
+  " The binary stopped while an action is waited for: an error, no endless
+  " wait.
+  call timer_start(0, {-> goda#stop('pm')})
+  call goda_pm#sync_ext_action('installer', 'checkNotUpdated')
 endfunction
 
 function! s:updated() abort

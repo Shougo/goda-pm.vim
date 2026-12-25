@@ -178,6 +178,14 @@ endfunction
 function! s:wait(id) abort
   let s:results[a:id] = v:null
   while s:results[a:id] is v:null
+    if !goda#is_running('pm')
+      " It is gone (stopped, or it crashed) without an answer.
+      call remove(s:results, a:id)
+      if has_key(s:running, a:id)
+        call remove(s:running, a:id)
+      endif
+      throw 'goda-pm: the binary exited before it was done (see goda#log())'
+    endif
     sleep 10m
   endwhile
   let [result, error] = remove(s:results, a:id)
